@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>TextEditor Pro | Минималистичный редактор</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com">
+  </script>
+  <!-- Дополнительные стили и тема -->
+  <style>
+    /* Плавные переходы и кастомные свойства */
+    * {
+      transition: background-color 0.2s ease, color 0.15s ease, border-color 0.2s ease;
+    }
+
+    /* Светлая тема (по умолчанию тёмная, переопределяем через класс) */
+    .theme-light {
+      --bg-primary: #FFFFFF;
+      --bg-secondary: #F5F5F5;
+      --bg-tertiary: #E8E8E8;
+      --text-primary: #1A1A1A;
+      --text-secondary: #555555;
+      --border-color: #D1D5DB;
+      --accent: #2563EB;
+      --accent-hover: #1D4ED8;
+      --highlight-search: #FDE047;
+      --highlight-search-active: #FACC15;
+      --tab-active-bg: #FFFFFF;
+      --tab-inactive-bg: #E5E7EB;
+      --statusbar-bg: #F3F4F6;
+      --toolbar-bg: #FAFAFA;
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Тёмная тема (по умолчанию) */
+    :root,
+    .theme-dark {
+      --bg-primary: #1E1E1E;
+      --bg-secondary: #252526;
+      --bg-tertiary: #2D2D30;
+      --text-primary: #DCDCDC;
+      --text-secondary: #9CDCFE;
+      --border-color: #3E3E42;
+      --accent: #60A5FA;
+      --accent-hover: #3B82F6;
+      --highlight-search: #EAB308;
+      --highlight-search-active: #FACC15;
+      --tab-active-bg: #1E1E1E;
+      --tab-inactive-bg: #2D2D30;
+      --statusbar-bg: #252526;
+      --toolbar-bg: #2D2D30;
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Редактор — основная область */
+    .editor-area {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      outline: none;
+      border: none;
+      resize: none;
+      flex: 1;
+      padding: 2rem 3rem;
+      font-size: 18px;
+      line-height: 1.8;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .editor-area:focus {
+      outline: none;
+    }
+
+    /* Подсветка поиска */
+    .search-highlight {
+      background-color: var(--highlight-search);
+      color: #000000;
+      border-radius: 2px;
+      padding: 0 1px;
+      transition: background-color 0.1s;
+    }
+
+    .search-highlight.active {
+      background-color: var(--highlight-search-active);
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* Кастомный скроллбар */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #888;
+    }
+
+    /* Кнопки в toolbar */
+    .toolbar-btn {
+      padding: 0.35rem 0.7rem;
+      border-radius: 0.375rem;
+      background-color: transparent;
+      color: var(--text-primary);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      transition: all 0.15s;
+    }
+
+    .toolbar-btn:hover {
+      background-color: var(--bg-tertiary);
+      border-color: var(--border-color);
+    }
+
+    .toolbar-btn.active {
+      background-color: var(--accent);
+      color: white;
+      border-color: var(--accent);
+    }
+
+    /* Вкладки */
+    .tab {
+      padding: 0.5rem 1.2rem;
+      background-color: var(--tab-inactive-bg);
+      border-right: 1px solid var(--border-color);
+      cursor: pointer;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-secondary);
+      transition: all 0.1s;
+    }
+
+    .tab.active {
+      background-color: var(--tab-active-bg);
+      color: var(--text-primary);
+      font-weight: 500;
+      border-top: 2px solid var(--accent);
+      box-shadow: var(--shadow);
+    }
+
+    .tab:hover:not(.active) {
+      background-color: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    /* Модальное окно поиска */
+    .search-dialog {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      border-radius: 0.5rem;
+    }
+
+    /* Адаптивность */
+    @media (max-width: 768px) {
+      .editor-area {
+        padding: 1.5rem 1.5rem;
+        font-size: 16px;
+      }
+      .toolbar-btn span {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body class="theme-dark flex flex-col h-screen">
+
+  <!-- ===== ВЕРХНЯЯ ПАНЕЛЬ (МЕНЮ + ИНСТРУМЕНТЫ) ===== -->
+  <div id="toolbar" class="flex items-center gap-2 px-4 py-2 border-b" style="background-color: var(--toolbar-bg); border-color: var(--border-color);">
+    <!-- Файловые операции -->
+    <button id="btn-new" class="toolbar-btn" title="Новый документ (Ctrl+N)">📄 <span>Новый</span></button>
+    <button id="btn-open" class="toolbar-btn" title="Открыть файл">📂 <span>Открыть</span></button>
+    <button id="btn-save" class="toolbar-btn" title="Сохранить (Ctrl+S)">💾 <span>Сохранить</span></button>
+    <button id="btn-save-as" class="toolbar-btn" title="Сохранить как...">📥 <span>Сохранить как</span></button>
+    <div class="w-px h-6 mx-1" style="background-color: var(--border-color);"></div>
+    <!-- Форматирование -->
+    <button id="btn-bold" class="toolbar-btn font-bold" title="Жирный (Ctrl+B)"><b>B</b></button>
+    <button id="btn-italic" class="toolbar-btn italic" title="Курсив (Ctrl+I)"><i>I</i></button>
+    <button id="btn-underline" class="toolbar-btn underline" title="Подчёркнутый (Ctrl+U)"><u>U</u></button>
+    <div class="w-px h-6 mx-1" style="background-color: var(--border-color);"></div>
+    <!-- Выравнивание -->
+    <button id="btn-align-left" class="toolbar-btn active" data-align="left" title="По левому краю">⇤</button>
+    <button id="btn-align-center" class="toolbar-btn" data-align="center" title="По центру">⇔</button>
+    <button id="btn-align-right" class="toolbar-btn" data-align="right" title="По правому краю">⇥</button>
+    <button id="btn-align-justify" class="toolbar-btn" data-align="justify" title="По ширине">⇶</button>
+    <div class="w-px h-6 mx-1" style="background-color: var(--border-color);"></div>
+    <!-- Шрифт и размер -->
+    <select id="font-select" class="toolbar-btn text-sm" title="Шрифт">
+      <option value="Inter, system-ui, -apple-system, sans-serif">Inter (sans)</option>
+      <option value="'Consolas', 'Monaco', monospace">Consolas</option>
+      <option value="Georgia, 'Times New Roman', serif">Georgia</option>
+      <option value="Arial, Helvetica, sans-serif">Arial</option>
+      <option value="'Courier New', monospace">Courier New</option>
+    </select>
+    <select id="font-size-select" class="toolbar-btn text-sm" title="Размер шрифта">
+      <option value="14">14px</option>
+      <option value="16">16px</option>
+      <option value="18" selected>18px</option>
+      <option value="20">20px</option>
+      <option value="24">24px</option>
+      <option value="28">28px</option>
+    </select>
+    <div class="w-px h-6 mx-1" style="background-color: var(--border-color);"></div>
+    <!-- Поиск и тема -->
+    <button id="btn-search" class="toolbar-btn" title="Поиск (Ctrl+F)">🔍 <span>Поиск</span></button>
+    <button id="btn-theme" class="toolbar-btn" title="Переключить тему">🌓 <span>Тема</span></button>
+    <button id="btn-focus" class="toolbar-btn" title="Режим фокуса">🎯 <span>Фокус</span></button>
+  </div>
+
+  <!-- ===== ВКЛАДКИ ===== -->
+  <div id="tabs-container" class="flex items-center overflow-x-auto border-b" style="background-color: var(--bg-secondary); border-color: var(--border-color); min-height: 2.5rem;">
+    <!-- Динамически добавляемые вкладки -->
+  </div>
+
+  <!-- ===== ОСНОВНАЯ ОБЛАСТЬ РЕДАКТИРОВАНИЯ ===== -->
+  <div id="editor-wrapper" class="flex-1 relative overflow-hidden">
+    <div id="editor" class="editor-area" contenteditable="true" spellcheck="false"
+         placeholder="Начните печатать... (Ctrl+N для нового документа)"
+         style="font-family: 'Inter', system-ui, -apple-system, sans-serif; font-size: 18px;">
+    </div>
+  </div>
+
+  <!-- ===== ДИАЛОГ ПОИСКА (скрыт по умолчанию) ===== -->
+  <div id="search-dialog" class="search-dialog absolute top-16 right-6 p-4 hidden flex flex-col gap-2 z-50 w-80"
+       style="background-color: var(--bg-secondary); border: 1px solid var(--border-color);">
+    <div class="flex items-center gap-2">
+      <input type="text" id="search-input" placeholder="Найти..." class="flex-1 px-2 py-1 rounded border text-sm"
+             style="background-color: var(--bg-primary); color: var(--text-primary); border-color: var(--border-color);">
+      <span id="search-count" class="text-xs" style="color: var(--text-secondary);">0/0</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <label class="flex items-center gap-1 text-xs cursor-pointer" style="color: var(--text-secondary);">
+        <input type="checkbox" id="search-case-sensitive" class="rounded"> Учитывать регистр
+      </label>
+      <button id="btn-search-prev" class="toolbar-btn text-xs" title="Предыдущее">⬆</button>
+      <button id="btn-search-next" class="toolbar-btn text-xs" title="Следующее">⬇</button>
+      <button id="btn-search-close" class="toolbar-btn text-xs ml-auto" title="Закрыть">✕</button>
+    </div>
+  </div>
+
+  <!-- ===== СТРОКА СОСТОЯНИЯ ===== -->
+  <div id="statusbar" class="flex items-center justify-between px-4 py-1 text-xs border-t"
+       style="background-color: var(--statusbar-bg); border-color: var(--border-color); color: var(--text-secondary);">
+    <span id="status-cursor">Строка: 1, Столбец: 1</span>
+    <span id="status-stats">Слов: 0 | Символов: 0</span>
+    <span>UTF-8</span>
+  </div>
+
+  <!-- Скрытое поле для открытия файлов -->
+  <input type="file" id="file-input" accept=".txt,.md,.text" class="hidden">
+
+  <script>
+    (function() {
+      // ============================================================
+      //  ТЕОРЕТИЧЕСКАЯ ОСНОВА: Gap Buffer (имитация в комментариях)
+      //  В реальном проекте для хранения и редактирования текста
+      //  используется структура данных Gap Buffer.
+      //  Gap Buffer — это массив с «зазором» (gap) в позиции курсора.
+      //  Текст до курсора лежит в начале массива, после курсора — в конце.
+      //  Вставка символа происходит в начало зазора (O(1)),
+      //  удаление — сокращение зазора. При перемещении курсора зазор
+      //  сдвигается. Это эффективнее наивного сдвига всего массива.
+      //  В нашей реализации мы используем contenteditable div,
+      //  который внутри браузера может использовать похожие структуры.
+      // ============================================================
+
+      // ---------- ГЛОБАЛЬНЫЕ ССЫЛКИ НА DOM ----------
+      const editorEl = document.getElementById('editor');
+      const tabsContainer = document.getElementById('tabs-container');
+      const searchDialog = document.getElementById('search-dialog');
+      const searchInput = document.getElementById('search-input');
+      const searchCount = document.getElementById('search-count');
+      const searchCaseSensitive = document.getElementById('search-case-sensitive');
+      const statusCursor = document.getElementById('status-cursor');
+      const statusStats = document.getElementById('status-stats');
+      const fileInput = document.getElementById('file-input');
+      const fontSelect = document.getElementById('font-select');
+      const fontSizeSelect = document.getElementById('font-size-select');
+
+      // ---------- МОДЕЛЬ ДОКУМЕНТА И ВКЛАДОК ----------
+      class Document {
+        constructor(id, name = 'Безымянный', content = '') {
+          this.id = id;
+          this.name = name;
+          this.content = content; // текущий текст (для сохранения/восстановления)
+          this.savedContent = content; // последнее сохранённое состояние
+          this.history = [content]; // стек для undo
+          this.historyIndex = 0; // указатель текущего состояния
+          this.fileHandle = null; // для будущего File System Access API
+        }
+
+        // Undo: вернуться на шаг назад
+        undo() {
+          if (this.historyIndex > 0) {
+            this.historyIndex--;
+            this.content = this.history[this.historyIndex];
+            return this.content;
+          }
+          return null;
+        }
+
+        // Redo: вернуться на шаг вперёд
+        redo() {
+          if (this.historyIndex < this.history.length - 1) {
+            this.historyIndex++;
+            this.content = this.history[this.historyIndex];
+            return this.content;
+          }
+          return null;
+        }
+
+        // Записать новое состояние в историю
+        pushState(newContent) {
+          // Удаляем все состояния после текущего (если мы откатывались)
+          this.history = this.history.slice(0, this.historyIndex + 1);
+          this.history.push(newContent);
+          // Ограничиваем историю 100 записями (>50 по требованию)
+          if (this.history.length > 100) {
+            this.history.shift();
+          } else {
+            this.historyIndex++;
+          }
+          this.content = newContent;
+        }
+
+        // Сбросить флаг сохранения (после save)
+        markSaved() {
+          this.savedContent = this.content;
+        }
+
+        // Есть ли несохранённые изменения
+        isDirty() {
+          return this.content !== this.savedContent;
+        }
+      }
+
+      // ---------- УПРАВЛЕНИЕ ВКЛАДКАМИ ----------
+      class TabManager {
+        constructor() {
+          this.documents = [];
+          this.activeDocId = null;
+          this.counter = 0;
+          // Автосохранение в localStorage
+          this.loadFromStorage();
+          if (this.documents.length === 0) {
+            this.createDocument('Документ 1', '');
+          }
+          this.switchToDocument(this.documents[0].id);
+        }
+
+        createDocument(name = null, content = '') {
+          this.counter++;
+          const id = 'doc_' + Date.now() + '_' + this.counter;
+          const docName = name || `Документ ${this.counter}`;
+          const doc = new Document(id, docName, content);
+          this.documents.push(doc);
+          this.renderTabs();
+          this.switchToDocument(id);
+          this.saveToStorage();
+          return doc;
+        }
+
+        closeDocument(id) {
+          const doc = this.getDocument(id);
+          if (!doc) return;
+          if (doc.isDirty()) {
+            if (!confirm(`Документ "${doc.name}" не сохранён. Закрыть без сохранения?`)) {
+              return false;
+            }
+          }
+          this.documents = this.documents.filter(d => d.id !== id);
+          if (this.activeDocId === id) {
+            if (this.documents.length > 0) {
+              this.switchToDocument(this.documents[0].id);
+            } else {
+              this.createDocument('Документ 1', '');
+            }
+          }
+          this.renderTabs();
+          this.saveToStorage();
+          return true;
+        }
+
+        getDocument(id) {
+          return this.documents.find(d => d.id === id);
+        }
+
+        getActiveDocument() {
+          return this.getDocument(this.activeDocId);
+        }
+
+        switchToDocument(id) {
+          const doc = this.getDocument(id);
+          if (!doc) return;
+          // Сохраняем текущее содержимое редактора в активный документ
+          if (this.activeDocId) {
+            const currentDoc = this.getActiveDocument();
+            if (currentDoc) {
+              currentDoc.content = editorEl.innerText;
+            }
+          }
+          this.activeDocId = id;
+          editorEl.innerText = doc.content;
+          // Восстанавливаем стили из глобальных настроек (применяются ко всем)
+          this.renderTabs();
+          this.updateStatusBar();
+          // Обновим историю активного документа
+          doc.history = [doc.content];
+          doc.historyIndex = 0;
+        }
+
+        renderTabs() {
+          tabsContainer.innerHTML = '';
+          this.documents.forEach(doc => {
+            const tab = document.createElement('div');
+            tab.className = 'tab' + (doc.id === this.activeDocId ? ' active' : '');
+            tab.innerHTML = `
+              <span class="tab-name">${this.escapeHtml(doc.name)}</span>
+              ${doc.isDirty() ? '<span class="text-yellow-400 text-xs">●</span>' : ''}
+              <button class="tab-close ml-1 text-xs hover:text-red-400" data-close-id="${doc.id}">&times;</button>
+            `;
+            tab.addEventListener('click', (e) => {
+              if (e.target.classList.contains('tab-close')) return;
+              this.switchToDocument(doc.id);
+            });
+            tab.querySelector('.tab-close').addEventListener('click', (e) => {
+              e.stopPropagation();
+              this.closeDocument(doc.id);
+            });
+            tabsContainer.appendChild(tab);
+          });
+        }
+
+        escapeHtml(text) {
+          const div = document.createElement('div');
+          div.textContent = text;
+          return div.innerHTML;
+        }
+
+        // Сохранение в localStorage
+        saveToStorage() {
+          try {
+            const data = this.documents.map(d => ({
+              id: d.id,
+              name: d.name,
+              content: d.content,
+              savedContent: d.savedContent,
+            }));
+            localStorage.setItem('texteditor_docs', JSON.stringify(data));
+            localStorage.setItem('texteditor_active', this.activeDocId);
+            localStorage.setItem('texteditor_counter', this.counter);
+          } catch (e) {
+            // localStorage переполнен или недоступен
+          }
+        }
+
+        loadFromStorage() {
+          try {
+            const data = JSON.parse(localStorage.getItem('texteditor_docs') || '[]');
+            this.counter = parseInt(localStorage.getItem('texteditor_counter') || '0');
+            this.documents = data.map(d => {
+              const doc = new Document(d.id, d.name, d.content);
+              doc.savedContent = d.savedContent || d.content;
+              doc.history = [d.content];
+              doc.historyIndex = 0;
+              return doc;
+            });
+            const activeId = localStorage.getItem('texteditor_active');
+            if (activeId && this.documents.some(d => d.id === activeId)) {
+              this.activeDocId = activeId;
+            } else if (this.documents.length > 0) {
+              this.activeDocId = this.documents[0].id;
+            }
+          } catch (e) {
+            this.documents = [];
+            this.counter = 0;
+          }
+        }
+      }
+
+      // ---------- ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ ----------
+      const tabManager = new TabManager();
+      let focusMode = false;
+
+      // Функция получения текущего документа
+      function getCurrentDoc() {
+        return tabManager.getActiveDocument();
+      }
+
+      // ---------- ОБНОВЛЕНИЕ СТРОКИ СОСТОЯНИЯ ----------
+      function updateStatusBar() {
+        const doc = getCurrentDoc();
+        const text = editorEl.innerText || '';
+        const lines = text.split('\n');
+        // Позиция курсора
+        const selection = window.getSelection();
+        let line = 1,
+          col = 1;
+        if (selection.rangeCount > 0 && editorEl.contains(selection.anchorNode)) {
+          const range = selection.getRangeAt(0);
+          const preRange = document.createRange();
+          preRange.selectNodeContents(editorEl);
+          preRange.setEnd(range.startContainer, range.startOffset);
+          const textBeforeCursor = preRange.toString();
+          line = textBeforeCursor.split('\n').length;
+          const lastLineText = textBeforeCursor.split('\n').pop() || '';
+          col = lastLineText.length + 1;
+        }
+        statusCursor.textContent = `Строка: ${line}, Столбец: ${col}`;
+        // Статистика
+        const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+        const chars = text.length;
+        statusStats.textContent = `Слов: ${words} | Символов: ${chars}`;
+        // Обновляем вкладки (индикатор изменений)
+        tabManager.renderTabs();
+      }
+
+      // ---------- ЗАПИСЬ ИСТОРИИ ПРИ ИЗМЕНЕНИЯХ ----------
+      function recordHistory() {
+        const doc = getCurrentDoc();
+        if (!doc) return;
+        const newContent = editorEl.innerText;
+        if (doc.content !== newContent) {
+          doc.pushState(newContent);
+          tabManager.saveToStorage();
+        }
+      }
+
+      // Дебаунс для автосохранения истории
+      let historyDebounceTimer;
+      editorEl.addEventListener('input', () => {
+        clearTimeout(historyDebounceTimer);
+        historyDebounceTimer = setTimeout(() => {
+          recordHistory();
+          updateStatusBar();
+          // Автосохранение в localStorage
+          tabManager.saveToStorage();
+        }, 250);
+      });
+
+      // Обновление при кликах и выделении
+      editorEl.addEventListener('mouseup', updateStatusBar);
+      editorEl.addEventListener('keyup', updateStatusBar);
+      document.addEventListener('selectionchange', () => {
+        if (document.activeElement === editorEl) {
+          updateStatusBar();
+        }
+      });
+
+      // ---------- ГОРЯЧИЕ КЛАВИШИ ----------
+      document.addEventListener('keydown', function(e) {
+        const ctrl = e.ctrlKey || e.metaKey;
+        // Ctrl+N — новый документ
+        if (ctrl && e.key === 'n') {
+          e.preventDefault();
+          tabManager.createDocument();
+        }
+        // Ctrl+S — сохранить
+        if (ctrl && e.key === 's') {
+          e.preventDefault();
+          saveDocument();
+        }
+        // Ctrl+O — открыть (перехватываем, но стандартный диалог тоже можно)
+        if (ctrl && e.key === 'o') {
+          e.preventDefault();
+          fileInput.click();
+        }
+        // Ctrl+F — поиск
+        if (ctrl && e.key === 'f') {
+          e.preventDefault();
+          toggleSearchDialog(true);
+        }
+        // Ctrl+Z — undo
+        if (ctrl && !e.shiftKey && e.key === 'z') {
+          e.preventDefault();
+          undoAction();
+        }
+        // Ctrl+Y или Ctrl+Shift+Z — redo
+        if ((ctrl && e.key === 'y') || (ctrl && e.shiftKey && e.key === 'z')) {
+          e.preventDefault();
+          redoAction();
+        }
+        // Ctrl+B — жирный
+        if (ctrl && e.key === 'b') {
+          e.preventDefault();
+          document.execCommand('bold', false, null);
+          updateToolbarButtons();
+        }
+        // Ctrl+I — курсив
+        if (ctrl && e.key === 'i') {
+          e.preventDefault();
+          document.execCommand('italic', false, null);
+          updateToolbarButtons();
+        }
+        // Ctrl+U — подчёркнутый
+        if (ctrl && e.key === 'u') {
+          e.preventDefault();
+          document.execCommand('underline', false, null);
+          updateToolbarButtons();
+        }
+        // Ctrl+A — выделить всё (стандартное поведение, не блокируем)
+      });
+
+      // ---------- UNDO / REDO (50+ действий) ----------
+      function undoAction() {
+        const doc = getCurrentDoc();
+        if (!doc) return;
+        const restored = doc.undo();
+        if (restored !== null) {
+          editorEl.innerText = restored;
+          updateStatusBar();
+          tabManager.saveToStorage();
+        }
+      }
+
+      function redoAction() {
+        const doc = getCurrentDoc();
+        if (!doc) return;
+        const restored = doc.redo();
+        if (restored !== null) {
+          editorEl.innerText = restored;
+          updateStatusBar();
+          tabManager.saveToStorage();
+        }
+      }
+
+      // ---------- ФОРМАТИРОВАНИЕ (КНОПКИ ТУЛБАРА) ----------
+      function updateToolbarButtons() {
+        const boldBtn = document.getElementById('btn-bold');
+        const italicBtn = document.getElementById('btn-italic');
+        const underlineBtn = document.getElementById('btn-underline');
+        if (document.queryCommandState('bold')) boldBtn.classList.add('active');
+        else boldBtn.classList.remove('active');
+        if (document.queryCommandState('italic')) italicBtn.classList.add('active');
+        else italicBtn.classList.remove('active');
+        if (document.queryCommandState('underline')) underlineBtn.classList.add('active');
+        else underlineBtn.classList.remove('active');
+      }
+
+      document.getElementById('btn-bold').addEventListener('click', () => {
+        document.execCommand('bold', false, null);
+        editorEl.focus();
+        updateToolbarButtons();
+      });
+      document.getElementById('btn-italic').addEventListener('click', () => {
+        document.execCommand('italic', false, null);
+        editorEl.focus();
+        updateToolbarButtons();
+      });
+      document.getElementById('btn-underline').addEventListener('click', () => {
+        document.execCommand('underline', false, null);
+        editorEl.focus();
+        updateToolbarButtons();
+      });
+
+      // Выравнивание
+      const alignButtons = document.querySelectorAll('[data-align]');
+      alignButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const align = btn.getAttribute('data-align');
+          document.execCommand('justify' + align.charAt(0).toUpperCase() + align.slice(
+          1), false, null);
+          alignButtons.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          editorEl.focus();
+        });
+      });
+
+      // Обновление при клике в редакторе
+      editorEl.addEventListener('click', updateToolbarButtons);
+      editorEl.addEventListener('keyup', updateToolbarButtons);
+
+      // ---------- ШРИФТ И РАЗМЕР ----------
+      fontSelect.addEventListener('change', () => {
+        editorEl.style.fontFamily = fontSelect.value;
+        editorEl.focus();
+      });
+      fontSizeSelect.addEventListener('change', () => {
+        editorEl.style.fontSize = fontSizeSelect.value + 'px';
+        editorEl.focus();
+      });
+
+      // ---------- СОХРАНЕНИЕ И ЗАГРУЗКА ФАЙЛОВ ----------
+      function saveDocument() {
+        const doc = getCurrentDoc();
+        if (!doc) return;
+        const text = editorEl.innerText;
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = doc.name.includes('.') ? doc.name : doc.name + '.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        doc.markSaved();
+        doc.savedContent = text;
+        tabManager.renderTabs();
+        tabManager.saveToStorage();
+      }
+
+      function saveAsDocument() {
+        const doc = getCurrentDoc();
+        if (!doc) return;
+        const newName = prompt('Введите имя файла:', doc.name);
+        if (newName) {
+          doc.name = newName;
+          saveDocument();
+        }
+      }
+
+      document.getElementById('btn-save').addEventListener('click', saveDocument);
+      document.getElementById('btn-save-as').addEventListener('click', saveAsDocument);
+      document.getElementById('btn-new').addEventListener('click', () => tabManager.createDocument());
+
+      document.getElementById('btn-open').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const content = event.target.result;
+          const doc = tabManager.createDocument(file.name, content);
+          editorEl.innerText = content;
+          doc.savedContent = content;
+          doc.markSaved();
+          tabManager.renderTabs();
+          tabManager.saveToStorage();
+          updateStatusBar();
+        };
+        reader.readAsText(file, 'UTF-8');
+        fileInput.value = '';
+      });
+
+      // Предупреждение перед закрытием вкладки браузера
+      window.addEventListener('beforeunload', (e) => {
+        const dirtyDocs = tabManager.documents.filter(d => d.isDirty());
+        if (dirtyDocs.length > 0) {
+          e.preventDefault();
+          e.returnValue = 'Есть несохранённые изменения.';
+          return e.returnValue;
+        }
+      });
+
+      // ---------- ПОИСК С ПОДСВЕТКОЙ ----------
+      let searchResults = [];
+      let currentSearchIndex = -1;
+
+      function clearHighlights() {
+        const highlights = editorEl.querySelectorAll('.search-highlight');
+        highlights.forEach(el => {
+          const parent = el.parentNode;
+          parent.replaceChild(document.createTextNode(el.textContent), el);
+          parent.normalize();
+        });
+        searchResults = [];
+        currentSearchIndex = -1;
+      }
+
+      function performSearch(query, caseSensitive = false) {
+        clearHighlights();
+        if (!query) {
+          searchCount.textContent = '0/0';
+          return;
+        }
+        const text = editorEl.innerText;
+        const flags = caseSensitive ? 'g' : 'gi';
+        const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+        // Временно извлекаем текст и позиции
+        const matches = [];
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+          matches.push({ start: match.index, end: match.index + match[0].length });
+        }
+        if (matches.length === 0) {
+          searchCount.textContent = '0/0';
+          return;
+        }
+        // Подсветка через обход текстовых узлов
+        highlightTextNodes(editorEl, query, caseSensitive);
+        // Сохраняем ссылки на подсвеченные элементы
+        searchResults = Array.from(editorEl.querySelectorAll('.search-highlight'));
+        currentSearchIndex = 0;
+        if (searchResults.length > 0) {
+          searchResults[0].classList.add('active');
+          searchResults[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+        searchCount.textContent = `1/${searchResults.length}`;
+      }
+
+      function highlightTextNodes(element, query, caseSensitive) {
+        const flags = caseSensitive ? 'g' : 'gi';
+        const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, flags);
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, null, false);
+        const nodesToReplace = [];
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          if (node.parentElement.closest('.search-highlight')) continue;
+          if (regex.test(node.textContent)) {
+            nodesToReplace.push(node);
+          }
+        }
+        nodesToReplace.forEach(node => {
+          const frag = document.createDocumentFragment();
+          const text = node.textContent;
+          const parts = text.split(regex);
+          parts.forEach(part => {
+            if (regex.test(part)) {
+              const mark = document.createElement('span');
+              mark.className = 'search-highlight';
+              mark.textContent = part;
+              frag.appendChild(mark);
+            } else if (part) {
+              frag.appendChild(document.createTextNode(part));
+            }
+          });
+          node.parentNode.replaceChild(frag, node);
+        });
+      }
+
+      function navigateSearch(direction = 1) {
+        if (searchResults.length === 0) return;
+        searchResults[currentSearchIndex].classList.remove('active');
+        currentSearchIndex = (currentSearchIndex + direction + searchResults.length) % searchResults.length;
+        searchResults[currentSearchIndex].classList.add('active');
+        searchResults[currentSearchIndex].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        searchCount.textContent = `${currentSearchIndex + 1}/${searchResults.length}`;
+      }
+
+      function toggleSearchDialog(show) {
+        if (show === undefined) show = searchDialog.classList.contains('hidden');
+        if (show) {
+          searchDialog.classList.remove('hidden');
+          searchInput.focus();
+          searchInput.select();
+          if (searchInput.value) performSearch(searchInput.value, searchCaseSensitive.checked);
+        } else {
+          searchDialog.classList.add('hidden');
+          clearHighlights();
+          searchCount.textContent = '0/0';
+        }
+      }
+
+      document.getElementById('btn-search').addEventListener('click', () => toggleSearchDialog());
+      document.getElementById('btn-search-close').addEventListener('click', () => toggleSearchDialog(false));
+      searchInput.addEventListener('input', () => {
+        performSearch(searchInput.value, searchCaseSensitive.checked);
+      });
+      searchCaseSensitive.addEventListener('change', () => {
+        performSearch(searchInput.value, searchCaseSensitive.checked);
+      });
+      document.getElementById('btn-search-prev').addEventListener('click', () => navigateSearch(-1));
+      document.getElementById('btn-search-next').addEventListener('click', () => navigateSearch(1));
+      // Escape закрывает поиск
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !searchDialog.classList.contains('hidden')) {
+          toggleSearchDialog(false);
+        }
+      });
+
+      // ---------- ПЕРЕКЛЮЧЕНИЕ ТЕМЫ ----------
+      let isDarkTheme = true;
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        isDarkTheme = !isDarkTheme;
+        document.body.classList.toggle('theme-dark', isDarkTheme);
+        document.body.classList.toggle('theme-light', !isDarkTheme);
+        localStorage.setItem('texteditor_theme', isDarkTheme ? 'dark' : 'light');
+      });
+      // Восстановление темы
+      const savedTheme = localStorage.getItem('texteditor_theme');
+      if (savedTheme === 'light') {
+        isDarkTheme = false;
+        document.body.classList.remove('theme-dark');
+        document.body.classList.add('theme-light');
+      }
+
+      // ---------- РЕЖИМ ФОКУСА ----------
+      document.getElementById('btn-focus').addEventListener('click', () => {
+        focusMode = !focusMode;
+        const btn = document.getElementById('btn-focus');
+        if (focusMode) {
+          btn.classList.add('active');
+          document.getElementById('toolbar').style.opacity = '0.3';
+          document.getElementById('tabs-container').style.opacity = '0.3';
+          document.getElementById('statusbar').style.opacity = '0.3';
+          editorEl.style.padding = '4rem 8rem';
+        } else {
+          btn.classList.remove('active');
+          document.getElementById('toolbar').style.opacity = '1';
+          document.getElementById('tabs-container').style.opacity = '1';
+          document.getElementById('statusbar').style.opacity = '1';
+          editorEl.style.padding = '2rem 3rem';
+        }
+        editorEl.focus();
+      });
+
+      // ---------- ИНИЦИАЛИЗАЦИЯ АКТИВНОГО ДОКУМЕНТА ----------
+      function initializeEditor() {
+        const doc = getCurrentDoc();
+        if (doc) {
+          editorEl.innerText = doc.content;
+        }
+        updateStatusBar();
+        tabManager.renderTabs();
+        editorEl.focus();
+      }
+      initializeEditor();
+
+      // ---------- ЭКСПОРТ В MARKDOWN / TXT (дополнительно) ----------
+      // Кнопки экспорта можно добавить при необходимости, здесь используется сохранение.
+
+      console.log('Текстовый редактор инициализирован.');
+      console.log('Теоретическая основа: Gap Buffer (см. комментарии в коде).');
+      console.log('Горячие клавиши: Ctrl+N, Ctrl+S, Ctrl+O, Ctrl+F, Ctrl+Z/Y, Ctrl+B/I/U');
+    })();
+  </script>
+</body>
+</html>
